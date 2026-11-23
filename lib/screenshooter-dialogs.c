@@ -19,6 +19,7 @@
 
 #include "screenshooter-dialogs.h"
 #include "screenshooter-actions.h"
+#include "screenshooter-after.h"
 #include "screenshooter-custom-actions.h"
 #include "screenshooter-format.h"
 
@@ -745,7 +746,7 @@ cb_dialog_response (GtkWidget *dialog, gint response, ScreenshotData *sd)
     }
   else if (response == GTK_RESPONSE_PREFERENCES)
     {
-      screenshooter_preference_dialog_run (dialog);
+      screenshooter_preference_dialog_run (dialog, sd);
     }
   else
     {
@@ -1113,10 +1114,21 @@ GtkWidget *screenshooter_region_dialog_new (ScreenshotData *sd, gboolean plugin)
 
 
 
+static void
+remember_on_ok (GtkDialog *dialog, gint response, ScreenshotData *sd)
+{
+  if (response != GTK_RESPONSE_OK) return;
+  GtkToggleButton *remember = g_object_get_data (G_OBJECT (dialog), "remember");
+  gchar *key = gtk_toggle_button_get_active (remember) ? screenshooter_after_key (sd) : NULL;
+  g_free (sd->after_action);
+  sd->after_action = key ? key : g_strdup ("ask");
+  sd->after_changed = TRUE;
+}
+
 GtkWidget *screenshooter_actions_dialog_new (ScreenshotData *sd)
 {
   GtkWidget *dlg, *grid, *box, *evbox, *label, *radio, *checkbox;
-  GtkWidget *actions_grid;
+  GtkWidget *actions_grid, *save_radio;
 
   GtkTreeIter iter;
   GtkListStore *liststore;
@@ -1185,11 +1197,10 @@ GtkWidget *screenshooter_actions_dialog_new (ScreenshotData *sd)
 
   /* Save option radio button */
   radio = gtk_radio_button_new_with_mnemonic (NULL, _("Save"));
+  save_radio = radio;
   gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (radio), (sd->action & SAVE));
   g_signal_connect (G_OBJECT (radio), "toggled",
                     G_CALLBACK (cb_save_toggled), sd);
-  g_signal_connect (G_OBJECT (radio), "activate",
-                    G_CALLBACK (cb_radiobutton_activate), dlg);
   gtk_widget_set_tooltip_text (radio, _("Save the screenshot to a file"));
   gtk_grid_attach (GTK_GRID (actions_grid), radio, 0, 0, 1, 1);
 
@@ -1221,8 +1232,6 @@ GtkWidget *screenshooter_actions_dialog_new (ScreenshotData *sd)
                                     (sd->action & CLIPBOARD));
       g_signal_connect (G_OBJECT (radio), "toggled",
                         G_CALLBACK (cb_clipboard_toggled), sd);
-      g_signal_connect (G_OBJECT (radio), "activate",
-                        G_CALLBACK (cb_radiobutton_activate), dlg);
       gtk_grid_attach (GTK_GRID (actions_grid), radio, 0, 2, 1, 1);
     }
 
@@ -1234,8 +1243,6 @@ GtkWidget *screenshooter_actions_dialog_new (ScreenshotData *sd)
                                 (sd->action & OPEN));
   g_signal_connect (G_OBJECT (radio), "toggled",
                     G_CALLBACK (cb_open_toggled), sd);
-  g_signal_connect (G_OBJECT (radio), "activate",
-                    G_CALLBACK (cb_radiobutton_activate), dlg);
   gtk_widget_set_tooltip_text (radio,
                                _("Open the screenshot with the chosen application"));
   gtk_grid_attach (GTK_GRID (actions_grid), radio, 0, 3, 1, 1);
@@ -1275,8 +1282,6 @@ GtkWidget *screenshooter_actions_dialog_new (ScreenshotData *sd)
                                     (sd->action & CUSTOM_ACTION));
       g_signal_connect (G_OBJECT (radio), "toggled",
                         G_CALLBACK (cb_custom_action_toggled), sd);
-      g_signal_connect (G_OBJECT (radio), "activate",
-                        G_CALLBACK (cb_radiobutton_activate), dlg);
       gtk_widget_set_tooltip_text (radio,
                                   _("Execute the selected custom action"));
       gtk_grid_attach (GTK_GRID (actions_grid), radio, 0, 4, 1, 1);
@@ -1300,10 +1305,24 @@ GtkWidget *screenshooter_actions_dialog_new (ScreenshotData *sd)
   else
     {
       g_object_unref (liststore);
+      if (sd->action == CUSTOM_ACTION)
+        {
+          gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (save_radio), TRUE);
+          sd->action = SAVE;
+        }
     }
 
   /* Run the callback functions to grey/ungrey the correct widgets */
   cb_toggle_set_sensi (GTK_TOGGLE_BUTTON (radio), combobox);
+
+  checkbox = gtk_check_button_new_with_label (_("Always use this action"));
+  gtk_grid_attach (GTK_GRID (actions_grid), checkbox, 0, 5, 2, 1);
+  label = gtk_label_new (_("Automatic custom actions can upload future screenshots without asking."));
+  gtk_label_set_line_wrap (GTK_LABEL (label), TRUE);
+  gtk_label_set_max_width_chars (GTK_LABEL (label), 36);
+  gtk_grid_attach (GTK_GRID (actions_grid), label, 0, 6, 2, 1);
+  g_object_set_data (G_OBJECT (dlg), "remember", checkbox);
+  g_signal_connect (dlg, "response", G_CALLBACK (remember_on_ok), sd);
 
   /* Preview box */
   box = gtk_box_new (GTK_ORIENTATION_VERTICAL, 6);
@@ -1470,7 +1489,7 @@ gchar
 
 
 static GtkWidget
-*screenshooter_preference_dialog_new (CustomActionDialogData *dialog_data, GtkWidget *parent)
+*screenshooter_preference_dialog_new (CustomActionDialogData *dialog_data, GtkWidget *parent, ScreenshotData *sd)
 {
   GtkWidget *dlg, *mbox, *label, *grid, *image, *frame, *hbox, *box;
   GtkWidget *toolbar, *name, *cmd, *tree_view, *scrolled_window;
@@ -1502,6 +1521,17 @@ static GtkWidget
   gtk_widget_set_margin_end (mbox, 12);
   gtk_container_set_border_width (GTK_CONTAINER (mbox), 12);
   gtk_box_pack_start (GTK_BOX (gtk_dialog_get_content_area (GTK_DIALOG (dlg))), mbox, TRUE, TRUE, 0);
+
+  label = gtk_label_new (_("After screenshot"));
+  gtk_widget_set_halign (label, GTK_ALIGN_START);
+  gtk_box_pack_start (GTK_BOX (mbox), label, FALSE, FALSE, 0);
+  GtkWidget *after = gtk_combo_box_text_new ();
+  screenshooter_after_populate (GTK_COMBO_BOX_TEXT (after), sd, dialog_data->liststore);
+  gtk_box_pack_start (GTK_BOX (mbox), after, FALSE, FALSE, 0);
+  g_object_set_data (G_OBJECT (dlg), "after", after);
+  label = gtk_label_new (_("Automatic custom actions can upload future screenshots without asking."));
+  gtk_label_set_line_wrap (GTK_LABEL (label), TRUE);
+  gtk_box_pack_start (GTK_BOX (mbox), label, FALSE, FALSE, 0);
 
   /* Create custom actions label */
   label = gtk_label_new (NULL);
@@ -1646,7 +1676,7 @@ static GtkWidget
 
 
 void
-screenshooter_preference_dialog_run (GtkWidget *parent)
+screenshooter_preference_dialog_run (GtkWidget *parent, ScreenshotData *sd)
 {
   GtkWidget *dlg;
   CustomActionDialogData *dialog_data;
@@ -1655,8 +1685,16 @@ screenshooter_preference_dialog_run (GtkWidget *parent)
   dialog_data->liststore = gtk_list_store_new (CUSTOM_ACTION_N_COLUMN, G_TYPE_STRING, G_TYPE_STRING);
   screenshooter_custom_action_load (dialog_data->liststore);
 
-  dlg = screenshooter_preference_dialog_new (dialog_data, parent);
+  dlg = screenshooter_preference_dialog_new (dialog_data, parent, sd);
   gtk_dialog_run (GTK_DIALOG (dlg));
+  GtkComboBox *after = g_object_get_data (G_OBJECT (dlg), "after");
+  const gchar *key = gtk_combo_box_get_active_id (after);
+  if (key && g_strcmp0 (sd->after_action, key) != 0)
+    {
+      g_free (sd->after_action);
+      sd->after_action = g_strdup (key);
+      sd->after_changed = TRUE;
+    }
   screenshooter_custom_action_save (GTK_TREE_MODEL (dialog_data->liststore));
 
   gtk_widget_destroy (dlg);

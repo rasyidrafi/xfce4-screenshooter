@@ -43,6 +43,6 @@ gchar     *screenshooter_save_screenshot       (GdkPixbuf              *screensh
                                                 gboolean                show_preview);
 gchar     *screenshooter_save_screenshot_to    (GdkPixbuf              *screenshot,
                                                 const gchar            *save_uri);
-void       screenshooter_preference_dialog_run (GtkWidget              *parent);
+void       screenshooter_preference_dialog_run (GtkWidget *parent, ScreenshotData *sd);
 
 #endif

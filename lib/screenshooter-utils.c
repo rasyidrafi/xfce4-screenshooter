@@ -166,6 +166,7 @@ screenshooter_read_rc_file (const gchar *file, ScreenshotData *sd)
   gint delay = 0;
   gint region = FULLSCREEN;
   gint action = SAVE;
+  sd->after_action = g_strdup ("ask");
   gint show_mouse = 1;
   gint show_border = 1;
   gboolean timestamp = TRUE;
@@ -189,6 +190,8 @@ screenshooter_read_rc_file (const gchar *file, ScreenshotData *sd)
 
           delay = xfce_rc_read_int_entry (rc, "delay", 0);
           region = xfce_rc_read_int_entry (rc, "region", FULLSCREEN);
+          g_free (sd->after_action);
+          sd->after_action = g_strdup (xfce_rc_read_entry (rc, "after_action", "ask"));
           action = xfce_rc_read_int_entry (rc, "action", SAVE);
           show_mouse = xfce_rc_read_int_entry (rc, "show_mouse", 1);
           show_border = xfce_rc_read_int_entry (rc, "show_border", 1);
@@ -279,6 +282,11 @@ screenshooter_write_rc_file (const gchar *file, ScreenshotData *sd)
 
   TRACE ("Write the entries.");
 
+  if (sd->after_changed)
+    {
+      xfce_rc_write_entry (rc, "after_action", sd->after_action);
+      sd->after_changed = FALSE;
+    }
   xfce_rc_write_entry (rc, "app", sd->app);
   xfce_rc_write_entry (rc, "custom_action_command", sd->custom_action_command);
   xfce_rc_write_entry (rc, "last_user", sd->last_user);

@@ -1,3 +1,4 @@
+lib/screenshooter-after.c
 lib/screenshooter-dialogs.c
 lib/screenshooter-custom-actions.c
 lib/screenshooter-format.c

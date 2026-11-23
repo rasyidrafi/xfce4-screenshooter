@@ -1,5 +1,7 @@
 libscreenshooter_sources = [
   'libscreenshooter.h',
+  'screenshooter-after.c',
+  'screenshooter-after.h',
   'screenshooter-actions.c',
   'screenshooter-actions.h',
   'screenshooter-capture.c',

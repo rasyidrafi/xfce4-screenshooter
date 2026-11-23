@@ -49,6 +49,8 @@ typedef struct
   gint show_mouse;
   gint show_border;
   gint delay;
+  gchar *after_action;
+  gboolean after_changed;
   gint action;
   gboolean action_specified;
   gboolean region_specified;
