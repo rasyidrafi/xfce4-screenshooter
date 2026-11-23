@@ -18,6 +18,7 @@
  * */
 
 #include "screenshooter-actions.h"
+#include "screenshooter-after.h"
 #include "screenshooter-custom-actions.h"
 #include "screenshooter-utils.h"
 #include "screenshooter-capture.h"
@@ -45,8 +46,14 @@ action_idle (gpointer user_data)
   gchar *save_location = NULL;
   ScreenshotData *sd = user_data;
 
-  if (!sd->action_specified)
+  gboolean automatic = !sd->action_specified && screenshooter_after_apply (sd);
+
+  if (!sd->action_specified && !automatic)
     {
+      /* An unavailable remembered target must not leak into the chooser,
+       * particularly when the panel reuses ScreenshotData between captures. */
+      if (g_strcmp0 (sd->after_action, "ask") != 0)
+        sd->action = SAVE;
       GtkWidget *dialog = screenshooter_actions_dialog_new (sd);
       gint response;
 
@@ -57,6 +64,8 @@ action_idle (gpointer user_data)
 
       response = gtk_dialog_run (GTK_DIALOG (dialog));
 
+      if (response == GTK_RESPONSE_OK)
+        automatic = g_strcmp0 (sd->after_action, "ask") != 0;
       gtk_widget_destroy (dialog);
 
       if (response == GTK_RESPONSE_CANCEL ||
@@ -114,14 +123,14 @@ action_idle (gpointer user_data)
               sd->screenshot_dir = g_build_filename ("file://", temp, NULL);
               TRACE ("New save directory: %s", sd->screenshot_dir);
             }
-          else if (!sd->action_specified)
+          else if (!sd->action_specified && !automatic)
             {
               /* Show actions dialog again if no action was specified from CLI */
               return TRUE;
             }
         }
 
-      if (sd->show_in_folder)
+      if (save_location && sd->show_in_folder)
         screenshooter_show_file_in_folder (save_location);
     }
   else

@@ -143,6 +143,7 @@ cb_free_data (XfcePanelPlugin *plugin, PluginData *pd)
   pd->style_id = 0;
   g_free (pd->sd->screenshot_dir);
   g_free (pd->sd->title);
+  g_free (pd->sd->after_action);
   g_free (pd->sd->app);
   g_free (pd->sd->last_user);
   g_free (pd->sd->last_extension);
@@ -274,7 +275,7 @@ cb_dialog_response (GtkWidget *dlg, int response, PluginData *pd)
 {
   if (response == GTK_RESPONSE_PREFERENCES)
     {
-      screenshooter_preference_dialog_run (dlg);
+      screenshooter_preference_dialog_run (dlg, pd->sd);
       return;
     }
 

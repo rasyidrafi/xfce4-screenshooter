@@ -329,6 +329,7 @@ int main (int argc, char **argv)
 
   g_free (sd->screenshot_dir);
   g_free (sd->title);
+  g_free (sd->after_action);
   g_free (sd->app);
   g_free (sd->custom_action_name);
   g_free (sd->custom_action_command);

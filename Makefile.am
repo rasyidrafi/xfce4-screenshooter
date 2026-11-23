@@ -74,6 +74,7 @@ noinst_LTLIBRARIES += lib/libscreenshooter.la
 lib_libscreenshooter_la_SOURCES = \
 	$(lib_libscreenshooter_built_sources) \
 	lib/libscreenshooter.h \
+	lib/screenshooter-after.c lib/screenshooter-after.h \
 	lib/screenshooter-actions.c lib/screenshooter-actions.h \
 	lib/screenshooter-capture.c lib/screenshooter-capture.h \
 	lib/screenshooter-custom-actions.c lib/screenshooter-custom-actions.h \
